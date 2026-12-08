@@ -16,5 +16,13 @@
 local.properties
 .env
 debug.keystore
+my-upload-key.jks
+*.jks
+*.keystore
+*.apk
+*.aab
 .android-preview/
+.build-outputs/
+.aistudio/
+node_modules/
 *-debug.log

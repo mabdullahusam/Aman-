@@ -1,6 +1,6 @@
 {
   "name": "Aman Studio",
-  "description": "Complete studio management app for Aman Studio Jhang with event bookings, daily/weekly/monthly/yearly earnings, staff accounts & salary, camera & accessory inventory, partner studio bookings, and customer management.",
+  "description": "Complete studio management app for Aman Studio Jhang with event bookings, daily/weekly/monthly/yearly earnings, isolated staff Day/Night shift calendars & salary, camera & accessory inventory, shop orders, and isolated customer accounts.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
