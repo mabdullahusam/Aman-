@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Aman Studio</string>
+    <string name="action_sign_in_google">Sign in with Google</string>
+    <string name="cd_aman_studio_logo">Aman Studio Jhang logo</string>
+    <string name="cd_switch_portal">Switch portal or workspace</string>
+    <string name="cd_sign_out">Sign out</string>
+    <string name="cd_add_event">Add event booking</string>
+</resources>

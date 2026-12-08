@@ -1,0 +1,544 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStudioOwner(studioId) {
+      return isSignedIn() && request.auth.uid == studioId;
+    }
+
+    function hasVerifiedEmail(email) {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             email is string &&
+             email.size() >= 3 &&
+             request.auth.token.email == email;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // 2. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.activeStudioId is string && data.activeStudioId.size() >= 1 && data.activeStudioId.size() <= 128 &&
+             isOptionalString(data, 'email', 120) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudioInvite(data) {
+      return data.studioId is string && data.studioId.size() >= 1 && data.studioId.size() <= 128 &&
+             data.studioName is string && data.studioName.size() >= 1 && data.studioName.size() <= 100 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.accountType in ['STAFF', 'CUSTOMER'] &&
+             data.linkedRecordId is string && data.linkedRecordId.size() >= 1 && data.linkedRecordId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.status in ['ACTIVE', 'INACTIVE'] &&
+             isOptionalString(data, 'claimedUid', 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudioProfile(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 60 &&
+             data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 30 &&
+             data.services is string && data.services.size() >= 1 && data.services.size() <= 120 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStaffMember(data) {
+      return data.studioId is string && data.studioId.size() >= 1 && data.studioId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.specialty is string && data.specialty.size() >= 1 && data.specialty.size() <= 60 &&
+             data.baseSalaryPkr is int && data.baseSalaryPkr >= 0 &&
+             data.commissionPerEventPkr is int && data.commissionPerEventPkr >= 0 &&
+             data.status in ['ACTIVE', 'INACTIVE'] &&
+             isOptionalString(data, 'phone', 30) &&
+             isOptionalString(data, 'email', 120) &&
+             isOptionalString(data, 'linkedUid', 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPartnerStudio(data) {
+      return data.studioId is string && data.studioId.size() >= 1 && data.studioId.size() <= 128 &&
+             data.studioName is string && data.studioName.size() >= 1 && data.studioName.size() <= 100 &&
+             data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 80 &&
+             data.status in ['ACTIVE', 'INACTIVE'] &&
+             isOptionalString(data, 'phone', 30) &&
+             isOptionalString(data, 'email', 120) &&
+             isOptionalString(data, 'city', 60) &&
+             isOptionalString(data, 'linkedUid', 128) &&
+             isOptionalString(data, 'notes', 300) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomerAccount(data) {
+      return data.studioId is string && data.studioId.size() >= 1 && data.studioId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             isOptionalString(data, 'phone', 30) &&
+             isOptionalString(data, 'email', 120) &&
+             isOptionalString(data, 'address', 200) &&
+             isOptionalString(data, 'notes', 300) &&
+             isOptionalString(data, 'linkedUid', 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudioEvent(data) {
+      return data.studioId is string && data.studioId.size() >= 1 && data.studioId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 40 &&
+             data.eventDate is string && data.eventDate.size() == 10 &&
+             data.sourceType in ['OWNER_DIRECT', 'STAFF_LOGGED', 'SHOP_ORDER', 'PARTNER_STUDIO', 'CUSTOMER_REQUEST'] &&
+             (!('eventShift' in data) || data.eventShift in ['DAY', 'NIGHT', 'FULL_DAY']) &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 80 &&
+             data.totalAmountPkr is int && data.totalAmountPkr >= 0 &&
+             data.advancePaidPkr is int && data.advancePaidPkr >= 0 &&
+             data.remainingBalancePkr is int && data.remainingBalancePkr >= 0 &&
+             data.eventStatus in ['BOOKED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] &&
+             data.paymentStatus in ['UNPAID', 'PARTIAL', 'PAID'] &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isOptionalString(data, 'eventTime', 30) &&
+             isOptionalString(data, 'venue', 160) &&
+             isOptionalString(data, 'servicesSummary', 120) &&
+             isOptionalString(data, 'clientPhone', 30) &&
+             isOptionalString(data, 'customerId', 128) &&
+             isOptionalString(data, 'customerUid', 128) &&
+             isOptionalString(data, 'customerEmail', 120) &&
+             isOptionalString(data, 'partnerId', 128) &&
+             isOptionalString(data, 'partnerName', 100) &&
+             isOptionalString(data, 'partnerUid', 128) &&
+             isOptionalString(data, 'partnerEmail', 120) &&
+             isOptionalString(data, 'assignedStaffId', 128) &&
+             isOptionalString(data, 'assignedStaffName', 80) &&
+             isOptionalString(data, 'assignedStaffUid', 128) &&
+             isOptionalString(data, 'assignedStaffEmail', 120) &&
+             isOptionalString(data, 'notes', 400) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSaleTransaction(data) {
+      return data.studioId is string && data.studioId.size() >= 1 && data.studioId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category in ['EVENT_PAYMENT', 'ALBUM_PRINT', 'CAMERA_RENTAL', 'DRONE_SHOOT', 'EDITING_SERVICE', 'PARTNER_PAYMENT', 'OTHER_SALE'] &&
+             data.amountPkr is int && data.amountPkr >= 0 &&
+             data.saleDate is string && data.saleDate.size() == 10 &&
+             data.partyType in ['CUSTOMER', 'PARTNER_STUDIO', 'STAFF', 'WALK_IN'] &&
+             data.paymentMethod in ['CASH', 'JAZZCASH', 'EASYPAISA', 'BANK_TRANSFER'] &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isOptionalString(data, 'partyId', 128) &&
+             isOptionalString(data, 'partyName', 100) &&
+             isOptionalString(data, 'partyUid', 128) &&
+             isOptionalString(data, 'partyEmail', 120) &&
+             isOptionalString(data, 'staffId', 128) &&
+             isOptionalString(data, 'staffName', 80) &&
+             isOptionalString(data, 'staffUid', 128) &&
+             isOptionalString(data, 'staffEmail', 120) &&
+             isOptionalString(data, 'eventId', 128) &&
+             isOptionalString(data, 'notes', 300) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSalaryRecord(data) {
+      return data.studioId is string && data.studioId.size() >= 1 && data.studioId.size() <= 128 &&
+             data.staffId is string && data.staffId.size() >= 1 && data.staffId.size() <= 128 &&
+             data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 80 &&
+             data.monthKey is string && data.monthKey.size() == 7 &&
+             data.baseSalaryPkr is int && data.baseSalaryPkr >= 0 &&
+             data.commissionPkr is int && data.commissionPkr >= 0 &&
+             data.bonusPkr is int && data.bonusPkr >= 0 &&
+             data.advanceDeductedPkr is int && data.advanceDeductedPkr >= 0 &&
+             data.netPayablePkr is int && data.netPayablePkr >= 0 &&
+             data.paidAmountPkr is int && data.paidAmountPkr >= 0 &&
+             data.status in ['PENDING', 'PARTIAL', 'PAID'] &&
+             isOptionalString(data, 'staffUid', 128) &&
+             isOptionalString(data, 'staffEmail', 120) &&
+             isOptionalString(data, 'paidDate', 10) &&
+             isOptionalString(data, 'notes', 300) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEquipmentItem(data) {
+      return data.studioId is string && data.studioId.size() >= 1 && data.studioId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.category in ['CAMERA', 'LENS', 'DRONE', 'GIMBAL', 'LIGHTING', 'AUDIO', 'TRIPOD', 'ACCESSORY'] &&
+             data.dailyRentalPkr is int && data.dailyRentalPkr >= 0 &&
+             data.status in ['AVAILABLE', 'BOOKED', 'IN_USE', 'MAINTENANCE'] &&
+             data.condition in ['EXCELLENT', 'GOOD', 'FAIR', 'NEEDS_REPAIR'] &&
+             data.viewerUids is list && data.viewerUids.size() <= 50 &&
+             (data.viewerUids.size() == 0 || data.viewerUids[0] is string) &&
+             isOptionalString(data, 'brandModel', 100) &&
+             isOptionalString(data, 'serialNumber', 80) &&
+             isOptionalString(data, 'assignedToName', 80) &&
+             isOptionalString(data, 'assignedToId', 128) &&
+             isOptionalString(data, 'notes', 300) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEquipmentBooking(data) {
+      return data.studioId is string && data.studioId.size() >= 1 && data.studioId.size() <= 128 &&
+             data.equipmentId is string && data.equipmentId.size() >= 1 && data.equipmentId.size() <= 128 &&
+             data.equipmentName is string && data.equipmentName.size() >= 1 && data.equipmentName.size() <= 100 &&
+             data.equipmentCategory is string && data.equipmentCategory.size() >= 1 && data.equipmentCategory.size() <= 40 &&
+             data.bookerType in ['PARTNER_STUDIO', 'STAFF', 'CUSTOMER'] &&
+             data.bookerName is string && data.bookerName.size() >= 1 && data.bookerName.size() <= 100 &&
+             data.bookerUid is string && data.bookerUid.size() >= 1 && data.bookerUid.size() <= 128 &&
+             data.bookingDate is string && data.bookingDate.size() == 10 &&
+             data.returnDate is string && data.returnDate.size() == 10 &&
+             data.rentalFeePkr is int && data.rentalFeePkr >= 0 &&
+             data.advancePaidPkr is int && data.advancePaidPkr >= 0 &&
+             data.remainingPkr is int && data.remainingPkr >= 0 &&
+             data.status in ['REQUESTED', 'CONFIRMED', 'RETURNED', 'CANCELLED'] &&
+             isOptionalString(data, 'bookerId', 128) &&
+             isOptionalString(data, 'bookerEmail', 120) &&
+             isOptionalString(data, 'notes', 300) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 3. Collection Rules
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'activeStudioId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'activeStudioId', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeStudioId', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /studio_invites/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId) && (
+                    existing().studioId == request.auth.uid ||
+                    hasVerifiedEmail(existing().email)
+                  );
+      allow list: if isSignedIn() && (
+                    resource.data.studioId == request.auth.uid ||
+                    hasVerifiedEmail(resource.data.email)
+                  );
+      allow create: if isSignedIn() && isValidId(inviteId) &&
+                       incoming().studioId == request.auth.uid &&
+                       incoming().keys().hasAll(['studioId', 'studioName', 'email', 'accountType', 'linkedRecordId', 'displayName', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['studioId', 'studioName', 'email', 'accountType', 'linkedRecordId', 'displayName', 'claimedUid', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidStudioInvite(incoming());
+      allow update: if isSignedIn() && isValidId(inviteId) &&
+                       isValidStudioInvite(incoming()) &&
+                       incoming().studioId == existing().studioId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (existing().studioId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['studioName', 'email', 'accountType', 'linkedRecordId', 'displayName', 'claimedUid', 'status', 'updatedAt'])) ||
+                         (hasVerifiedEmail(existing().email) &&
+                          incoming().claimedUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['claimedUid', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(inviteId) && existing().studioId == request.auth.uid;
+    }
+
+    match /studios/{studioId} {
+      allow get: if isValidId(studioId) && isStudioOwner(studioId);
+      allow list: if false;
+      allow create: if isValidId(studioId) &&
+                       isStudioOwner(studioId) &&
+                       incoming().ownerId == studioId &&
+                       incoming().keys().hasAll(['ownerId', 'name', 'city', 'phone', 'services', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'name', 'city', 'phone', 'services', 'createdAt', 'updatedAt']) &&
+                       isValidStudioProfile(incoming());
+      allow update: if isValidId(studioId) &&
+                       isStudioOwner(studioId) &&
+                       isValidStudioProfile(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'phone', 'services', 'updatedAt']);
+      allow delete: if isValidId(studioId) && isStudioOwner(studioId);
+
+      match /staff_accounts/{staffId} {
+        allow get: if isValidId(studioId) && isValidId(staffId) && (
+                      isStudioOwner(studioId) ||
+                      (isSignedIn() && existing().linkedUid == request.auth.uid) ||
+                      hasVerifiedEmail(existing().email)
+                    );
+        allow list: if isSignedIn() && (
+                      isStudioOwner(studioId) ||
+                      resource.data.linkedUid == request.auth.uid ||
+                      hasVerifiedEmail(resource.data.email)
+                    );
+        allow create: if isValidId(studioId) && isValidId(staffId) &&
+                         isStudioOwner(studioId) &&
+                         incoming().studioId == studioId &&
+                         incoming().keys().hasAll(['studioId', 'name', 'specialty', 'baseSalaryPkr', 'commissionPerEventPkr', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['studioId', 'name', 'phone', 'email', 'specialty', 'baseSalaryPkr', 'commissionPerEventPkr', 'status', 'linkedUid', 'createdAt', 'updatedAt']) &&
+                         isValidStaffMember(incoming());
+        allow update: if isValidId(studioId) && isValidId(staffId) &&
+                         isValidStaffMember(incoming()) &&
+                         incoming().studioId == existing().studioId &&
+                         incoming().createdAt == existing().createdAt && (
+                           (isStudioOwner(studioId) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'specialty', 'baseSalaryPkr', 'commissionPerEventPkr', 'status', 'linkedUid', 'updatedAt'])) ||
+                           (hasVerifiedEmail(existing().email) &&
+                            incoming().linkedUid == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['linkedUid', 'updatedAt']))
+                         );
+        allow delete: if isValidId(studioId) && isValidId(staffId) && isStudioOwner(studioId);
+      }
+
+      match /partner_studios/{partnerId} {
+        allow get: if isValidId(studioId) && isValidId(partnerId) && isStudioOwner(studioId);
+        allow list: if isValidId(studioId) && isStudioOwner(studioId);
+        allow create: if isValidId(partnerId) &&
+                         isStudioOwner(studioId) &&
+                         incoming().studioId == studioId &&
+                         incoming().keys().hasAll(['studioId', 'studioName', 'contactName', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['studioId', 'studioName', 'contactName', 'phone', 'email', 'city', 'status', 'linkedUid', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidPartnerStudio(incoming());
+        allow update: if isValidId(partnerId) &&
+                         isStudioOwner(studioId) &&
+                         isValidPartnerStudio(incoming()) &&
+                         incoming().studioId == existing().studioId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['studioName', 'contactName', 'phone', 'email', 'city', 'status', 'linkedUid', 'notes', 'updatedAt']);
+        allow delete: if isValidId(partnerId) && isStudioOwner(studioId);
+      }
+
+      match /customers/{customerId} {
+        allow get: if isValidId(studioId) && isValidId(customerId) && (
+                      isStudioOwner(studioId) ||
+                      (isSignedIn() && existing().linkedUid == request.auth.uid) ||
+                      hasVerifiedEmail(existing().email)
+                    );
+        allow list: if isSignedIn() && (
+                      isStudioOwner(studioId) ||
+                      resource.data.linkedUid == request.auth.uid ||
+                      hasVerifiedEmail(resource.data.email)
+                    );
+        allow create: if isValidId(studioId) && isValidId(customerId) &&
+                         isStudioOwner(studioId) &&
+                         incoming().studioId == studioId &&
+                         incoming().keys().hasAll(['studioId', 'name', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['studioId', 'name', 'phone', 'email', 'address', 'notes', 'linkedUid', 'createdAt', 'updatedAt']) &&
+                         isValidCustomerAccount(incoming());
+        allow update: if isValidId(studioId) && isValidId(customerId) &&
+                         isValidCustomerAccount(incoming()) &&
+                         incoming().studioId == existing().studioId &&
+                         incoming().createdAt == existing().createdAt && (
+                           (isStudioOwner(studioId) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'address', 'notes', 'linkedUid', 'updatedAt'])) ||
+                           (hasVerifiedEmail(existing().email) &&
+                            incoming().linkedUid == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['linkedUid', 'updatedAt']))
+                         );
+        allow delete: if isValidId(studioId) && isValidId(customerId) && isStudioOwner(studioId);
+      }
+
+      match /events/{eventId} {
+        allow get: if isValidId(studioId) && isValidId(eventId) && (
+                      isStudioOwner(studioId) ||
+                      (isSignedIn() && (
+                        existing().createdByUid == request.auth.uid ||
+                        existing().assignedStaffUid == request.auth.uid ||
+                        existing().partnerUid == request.auth.uid ||
+                        existing().customerUid == request.auth.uid
+                      )) ||
+                      hasVerifiedEmail(existing().assignedStaffEmail) ||
+                      hasVerifiedEmail(existing().partnerEmail) ||
+                      hasVerifiedEmail(existing().customerEmail)
+                    );
+        allow list: if isSignedIn() && (
+                      isStudioOwner(studioId) ||
+                      resource.data.createdByUid == request.auth.uid ||
+                      resource.data.assignedStaffUid == request.auth.uid ||
+                      resource.data.partnerUid == request.auth.uid ||
+                      resource.data.customerUid == request.auth.uid ||
+                      hasVerifiedEmail(resource.data.assignedStaffEmail) ||
+                      hasVerifiedEmail(resource.data.partnerEmail) ||
+                      hasVerifiedEmail(resource.data.customerEmail)
+                    );
+        allow create: if isValidId(studioId) && isValidId(eventId) &&
+                         isSignedIn() &&
+                         incoming().studioId == studioId &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['studioId', 'title', 'eventType', 'eventDate', 'sourceType', 'clientName', 'totalAmountPkr', 'advancePaidPkr', 'remainingBalancePkr', 'eventStatus', 'paymentStatus', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['studioId', 'title', 'eventType', 'eventDate', 'eventShift', 'eventTime', 'venue', 'servicesSummary', 'sourceType', 'clientName', 'clientPhone', 'customerId', 'customerUid', 'customerEmail', 'partnerId', 'partnerName', 'partnerUid', 'partnerEmail', 'assignedStaffId', 'assignedStaffName', 'assignedStaffUid', 'assignedStaffEmail', 'totalAmountPkr', 'advancePaidPkr', 'remainingBalancePkr', 'eventStatus', 'paymentStatus', 'notes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidStudioEvent(incoming()) && (
+                           isStudioOwner(studioId) ||
+                           (incoming().sourceType == 'STAFF_LOGGED' && incoming().assignedStaffUid == request.auth.uid) ||
+                           (incoming().sourceType == 'CUSTOMER_REQUEST' && incoming().customerUid == request.auth.uid)
+                         );
+        allow update: if isValidId(studioId) && isValidId(eventId) &&
+                         isSignedIn() &&
+                         isValidStudioEvent(incoming()) &&
+                         incoming().studioId == existing().studioId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt && (
+                           (isStudioOwner(studioId) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'eventType', 'eventDate', 'eventShift', 'eventTime', 'venue', 'servicesSummary', 'sourceType', 'clientName', 'clientPhone', 'customerId', 'customerUid', 'customerEmail', 'partnerId', 'partnerName', 'partnerUid', 'partnerEmail', 'assignedStaffId', 'assignedStaffName', 'assignedStaffUid', 'assignedStaffEmail', 'totalAmountPkr', 'advancePaidPkr', 'remainingBalancePkr', 'eventStatus', 'paymentStatus', 'notes', 'updatedAt'])) ||
+                           ((existing().assignedStaffUid == request.auth.uid || existing().createdByUid == request.auth.uid) &&
+                            existing().eventStatus != 'COMPLETED' &&
+                            existing().eventStatus != 'CANCELLED' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['eventShift', 'eventStatus', 'eventTime', 'venue', 'notes', 'updatedAt']))
+                         );
+        allow delete: if isValidId(studioId) && isValidId(eventId) && isStudioOwner(studioId);
+      }
+
+      match /sales/{saleId} {
+        allow get: if isValidId(studioId) && isValidId(saleId) && (
+                      isStudioOwner(studioId) ||
+                      (isSignedIn() && (
+                        existing().createdByUid == request.auth.uid ||
+                        existing().staffUid == request.auth.uid ||
+                        existing().partyUid == request.auth.uid
+                      )) ||
+                      hasVerifiedEmail(existing().staffEmail) ||
+                      hasVerifiedEmail(existing().partyEmail)
+                    );
+        allow list: if isSignedIn() && (
+                      isStudioOwner(studioId) ||
+                      resource.data.createdByUid == request.auth.uid ||
+                      resource.data.staffUid == request.auth.uid ||
+                      resource.data.partyUid == request.auth.uid ||
+                      hasVerifiedEmail(resource.data.staffEmail) ||
+                      hasVerifiedEmail(resource.data.partyEmail)
+                    );
+        allow create: if isValidId(studioId) && isValidId(saleId) &&
+                         isSignedIn() &&
+                         incoming().studioId == studioId &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['studioId', 'title', 'category', 'amountPkr', 'saleDate', 'partyType', 'paymentMethod', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['studioId', 'title', 'category', 'amountPkr', 'saleDate', 'partyType', 'partyId', 'partyName', 'partyUid', 'partyEmail', 'staffId', 'staffName', 'staffUid', 'staffEmail', 'eventId', 'paymentMethod', 'notes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isValidSaleTransaction(incoming()) && (
+                           isStudioOwner(studioId) ||
+                           incoming().staffUid == request.auth.uid
+                         );
+        allow update: if isValidId(studioId) && isValidId(saleId) &&
+                         isStudioOwner(studioId) &&
+                         isValidSaleTransaction(incoming()) &&
+                         incoming().studioId == existing().studioId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'amountPkr', 'saleDate', 'partyType', 'partyId', 'partyName', 'partyUid', 'partyEmail', 'staffId', 'staffName', 'staffUid', 'staffEmail', 'eventId', 'paymentMethod', 'notes', 'updatedAt']);
+        allow delete: if isValidId(studioId) && isValidId(saleId) && isStudioOwner(studioId);
+      }
+
+      match /salary_records/{salaryId} {
+        allow get: if isValidId(studioId) && isValidId(salaryId) && (
+                      isStudioOwner(studioId) ||
+                      (isSignedIn() && existing().staffUid == request.auth.uid) ||
+                      hasVerifiedEmail(existing().staffEmail)
+                    );
+        allow list: if isSignedIn() && (
+                      isStudioOwner(studioId) ||
+                      resource.data.staffUid == request.auth.uid ||
+                      hasVerifiedEmail(resource.data.staffEmail)
+                    );
+        allow create: if isValidId(studioId) && isValidId(salaryId) &&
+                         isStudioOwner(studioId) &&
+                         incoming().studioId == studioId &&
+                         incoming().keys().hasAll(['studioId', 'staffId', 'staffName', 'monthKey', 'baseSalaryPkr', 'commissionPkr', 'bonusPkr', 'advanceDeductedPkr', 'netPayablePkr', 'paidAmountPkr', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['studioId', 'staffId', 'staffName', 'staffUid', 'staffEmail', 'monthKey', 'baseSalaryPkr', 'commissionPkr', 'bonusPkr', 'advanceDeductedPkr', 'netPayablePkr', 'paidAmountPkr', 'status', 'paidDate', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidSalaryRecord(incoming());
+        allow update: if isValidId(studioId) && isValidId(salaryId) &&
+                         isStudioOwner(studioId) &&
+                         isValidSalaryRecord(incoming()) &&
+                         incoming().studioId == existing().studioId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['staffId', 'staffName', 'staffUid', 'staffEmail', 'monthKey', 'baseSalaryPkr', 'commissionPkr', 'bonusPkr', 'advanceDeductedPkr', 'netPayablePkr', 'paidAmountPkr', 'status', 'paidDate', 'notes', 'updatedAt']);
+        allow delete: if isValidId(studioId) && isValidId(salaryId) && isStudioOwner(studioId);
+      }
+
+      match /equipment/{equipmentId} {
+        allow get: if isValidId(studioId) && isValidId(equipmentId) && (
+                      isStudioOwner(studioId) ||
+                      (isSignedIn() && request.auth.uid in existing().viewerUids)
+                    );
+        allow list: if isSignedIn() && (
+                      isStudioOwner(studioId) ||
+                      request.auth.uid in resource.data.viewerUids
+                    );
+        allow create: if isValidId(studioId) && isValidId(equipmentId) &&
+                         isStudioOwner(studioId) &&
+                         incoming().studioId == studioId &&
+                         incoming().keys().hasAll(['studioId', 'name', 'category', 'dailyRentalPkr', 'status', 'condition', 'viewerUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['studioId', 'name', 'category', 'brandModel', 'serialNumber', 'dailyRentalPkr', 'status', 'condition', 'assignedToName', 'assignedToId', 'viewerUids', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidEquipmentItem(incoming());
+        allow update: if isValidId(studioId) && isValidId(equipmentId) &&
+                         isStudioOwner(studioId) &&
+                         isValidEquipmentItem(incoming()) &&
+                         incoming().studioId == existing().studioId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'brandModel', 'serialNumber', 'dailyRentalPkr', 'status', 'condition', 'assignedToName', 'assignedToId', 'viewerUids', 'notes', 'updatedAt']);
+        allow delete: if isValidId(studioId) && isValidId(equipmentId) && isStudioOwner(studioId);
+      }
+
+      match /equipment_bookings/{bookingId} {
+        allow get: if isValidId(studioId) && isValidId(bookingId) && (
+                      isStudioOwner(studioId) ||
+                      (isSignedIn() && existing().bookerUid == request.auth.uid) ||
+                      hasVerifiedEmail(existing().bookerEmail)
+                    );
+        allow list: if isSignedIn() && (
+                      isStudioOwner(studioId) ||
+                      resource.data.bookerUid == request.auth.uid ||
+                      hasVerifiedEmail(resource.data.bookerEmail)
+                    );
+        allow create: if isValidId(studioId) && isValidId(bookingId) &&
+                         isSignedIn() &&
+                         incoming().studioId == studioId &&
+                         incoming().keys().hasAll(['studioId', 'equipmentId', 'equipmentName', 'equipmentCategory', 'bookerType', 'bookerName', 'bookerUid', 'bookingDate', 'returnDate', 'rentalFeePkr', 'advancePaidPkr', 'remainingPkr', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['studioId', 'equipmentId', 'equipmentName', 'equipmentCategory', 'bookerType', 'bookerId', 'bookerName', 'bookerUid', 'bookerEmail', 'bookingDate', 'returnDate', 'rentalFeePkr', 'advancePaidPkr', 'remainingPkr', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidEquipmentBooking(incoming()) && (
+                           isStudioOwner(studioId) ||
+                           incoming().bookerUid == request.auth.uid
+                         );
+        allow update: if isValidId(studioId) && isValidId(bookingId) &&
+                         isStudioOwner(studioId) &&
+                         isValidEquipmentBooking(incoming()) &&
+                         incoming().studioId == existing().studioId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['equipmentId', 'equipmentName', 'equipmentCategory', 'bookerType', 'bookerId', 'bookerName', 'bookerUid', 'bookerEmail', 'bookingDate', 'returnDate', 'rentalFeePkr', 'advancePaidPkr', 'remainingPkr', 'status', 'notes', 'updatedAt']);
+        allow delete: if isValidId(studioId) && isValidId(bookingId) && isStudioOwner(studioId);
+      }
+    }
+  }
+}

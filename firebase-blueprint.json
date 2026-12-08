@@ -1,0 +1,292 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile storing display details and active studio reference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address." },
+        "activeStudioId": { "type": "string", "description": "Currently selected studio ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "activeStudioId", "createdAt", "updatedAt"]
+    },
+    "StudioInvite": {
+      "title": "StudioInvite",
+      "description": "Owner-issued account invite linking a staff member, partner studio, or customer email to a studio.",
+      "type": "object",
+      "properties": {
+        "studioId": { "type": "string" },
+        "studioName": { "type": "string" },
+        "email": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["STAFF", "CUSTOMER"] },
+        "linkedRecordId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "claimedUid": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studioId", "studioName", "email", "accountType", "linkedRecordId", "displayName", "status", "createdAt", "updatedAt"]
+    },
+    "StudioProfile": {
+      "title": "StudioProfile",
+      "description": "Aman Studio workspace profile owned by the studio owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "city": { "type": "string" },
+        "phone": { "type": "string" },
+        "services": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "city", "phone", "services", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Studio staff member account managed by the owner.",
+      "type": "object",
+      "properties": {
+        "studioId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "specialty": { "type": "string" },
+        "baseSalaryPkr": { "type": "integer" },
+        "commissionPerEventPkr": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "linkedUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studioId", "name", "specialty", "baseSalaryPkr", "commissionPerEventPkr", "status", "createdAt", "updatedAt"]
+    },
+    "PartnerStudio": {
+      "title": "PartnerStudio",
+      "description": "External city shop or studio that sends event orders to Aman Studio.",
+      "type": "object",
+      "properties": {
+        "studioId": { "type": "string" },
+        "studioName": { "type": "string" },
+        "contactName": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "city": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "linkedUid": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studioId", "studioName", "contactName", "status", "createdAt", "updatedAt"]
+    },
+    "CustomerAccount": {
+      "title": "CustomerAccount",
+      "description": "Customer account managed by Aman Studio owner.",
+      "type": "object",
+      "properties": {
+        "studioId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "linkedUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studioId", "name", "createdAt", "updatedAt"]
+    },
+    "StudioEvent": {
+      "title": "StudioEvent",
+      "description": "Event booking or staff Day/Night shift event with date, advance payment, and remaining balance.",
+      "type": "object",
+      "properties": {
+        "studioId": { "type": "string" },
+        "title": { "type": "string" },
+        "eventType": { "type": "string" },
+        "eventDate": { "type": "string" },
+        "eventShift": { "type": "string", "enum": ["DAY", "NIGHT", "FULL_DAY"] },
+        "eventTime": { "type": "string" },
+        "venue": { "type": "string" },
+        "servicesSummary": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["OWNER_DIRECT", "STAFF_LOGGED", "SHOP_ORDER", "PARTNER_STUDIO", "CUSTOMER_REQUEST"] },
+        "clientName": { "type": "string" },
+        "clientPhone": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerUid": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "partnerId": { "type": "string" },
+        "partnerName": { "type": "string" },
+        "partnerUid": { "type": "string" },
+        "partnerEmail": { "type": "string" },
+        "assignedStaffId": { "type": "string" },
+        "assignedStaffName": { "type": "string" },
+        "assignedStaffUid": { "type": "string" },
+        "assignedStaffEmail": { "type": "string" },
+        "totalAmountPkr": { "type": "integer" },
+        "advancePaidPkr": { "type": "integer" },
+        "remainingBalancePkr": { "type": "integer" },
+        "eventStatus": { "type": "string", "enum": ["BOOKED", "IN_PROGRESS", "COMPLETED", "CANCELLED"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "PARTIAL", "PAID"] },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studioId", "title", "eventType", "eventDate", "sourceType", "clientName", "totalAmountPkr", "advancePaidPkr", "remainingBalancePkr", "eventStatus", "paymentStatus", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "SaleTransaction": {
+      "title": "SaleTransaction",
+      "description": "Studio sales and payment ledger entry supporting daily, weekly, monthly, and yearly earnings.",
+      "type": "object",
+      "properties": {
+        "studioId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["EVENT_PAYMENT", "ALBUM_PRINT", "CAMERA_RENTAL", "DRONE_SHOOT", "EDITING_SERVICE", "PARTNER_PAYMENT", "OTHER_SALE"] },
+        "amountPkr": { "type": "integer" },
+        "saleDate": { "type": "string" },
+        "partyType": { "type": "string", "enum": ["CUSTOMER", "PARTNER_STUDIO", "STAFF", "WALK_IN"] },
+        "partyId": { "type": "string" },
+        "partyName": { "type": "string" },
+        "partyUid": { "type": "string" },
+        "partyEmail": { "type": "string" },
+        "staffId": { "type": "string" },
+        "staffName": { "type": "string" },
+        "staffUid": { "type": "string" },
+        "staffEmail": { "type": "string" },
+        "eventId": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "JAZZCASH", "EASYPAISA", "BANK_TRANSFER"] },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studioId", "title", "category", "amountPkr", "saleDate", "partyType", "paymentMethod", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "SalaryRecord": {
+      "title": "SalaryRecord",
+      "description": "Monthly staff salary, event commission, advances, and payout status.",
+      "type": "object",
+      "properties": {
+        "studioId": { "type": "string" },
+        "staffId": { "type": "string" },
+        "staffName": { "type": "string" },
+        "staffUid": { "type": "string" },
+        "staffEmail": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "baseSalaryPkr": { "type": "integer" },
+        "commissionPkr": { "type": "integer" },
+        "bonusPkr": { "type": "integer" },
+        "advanceDeductedPkr": { "type": "integer" },
+        "netPayablePkr": { "type": "integer" },
+        "paidAmountPkr": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "PARTIAL", "PAID"] },
+        "paidDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studioId", "staffId", "staffName", "monthKey", "baseSalaryPkr", "commissionPkr", "bonusPkr", "advanceDeductedPkr", "netPayablePkr", "paidAmountPkr", "status", "createdAt", "updatedAt"]
+    },
+    "EquipmentItem": {
+      "title": "EquipmentItem",
+      "description": "Studio camera, drone, lens, gimbal, or accessory inventory item.",
+      "type": "object",
+      "properties": {
+        "studioId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["CAMERA", "LENS", "DRONE", "GIMBAL", "LIGHTING", "AUDIO", "TRIPOD", "ACCESSORY"] },
+        "brandModel": { "type": "string" },
+        "serialNumber": { "type": "string" },
+        "dailyRentalPkr": { "type": "integer" },
+        "status": { "type": "string", "enum": ["AVAILABLE", "BOOKED", "IN_USE", "MAINTENANCE"] },
+        "condition": { "type": "string", "enum": ["EXCELLENT", "GOOD", "FAIR", "NEEDS_REPAIR"] },
+        "assignedToName": { "type": "string" },
+        "assignedToId": { "type": "string" },
+        "viewerUids": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studioId", "name", "category", "dailyRentalPkr", "status", "condition", "viewerUids", "createdAt", "updatedAt"]
+    },
+    "EquipmentBooking": {
+      "title": "EquipmentBooking",
+      "description": "Camera or accessory booking placed by a partner studio, staff member, or owner.",
+      "type": "object",
+      "properties": {
+        "studioId": { "type": "string" },
+        "equipmentId": { "type": "string" },
+        "equipmentName": { "type": "string" },
+        "equipmentCategory": { "type": "string" },
+        "bookerType": { "type": "string", "enum": ["PARTNER_STUDIO", "STAFF", "CUSTOMER"] },
+        "bookerId": { "type": "string" },
+        "bookerName": { "type": "string" },
+        "bookerUid": { "type": "string" },
+        "bookerEmail": { "type": "string" },
+        "bookingDate": { "type": "string" },
+        "returnDate": { "type": "string" },
+        "rentalFeePkr": { "type": "integer" },
+        "advancePaidPkr": { "type": "integer" },
+        "remainingPkr": { "type": "integer" },
+        "status": { "type": "string", "enum": ["REQUESTED", "CONFIRMED", "RETURNED", "CANCELLED"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studioId", "equipmentId", "equipmentName", "equipmentCategory", "bookerType", "bookerName", "bookerUid", "bookingDate", "returnDate", "rentalFeePkr", "advancePaidPkr", "remainingPkr", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document."
+    },
+    "/studio_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/StudioInvite" },
+      "description": "Account invites created by studio owners for staff, partner studios, and customers."
+    },
+    "/studios/{studioId}": {
+      "schema": { "$ref": "#/entities/StudioProfile" },
+      "description": "Studio workspace metadata owned by the studio owner."
+    },
+    "/studios/{studioId}/staff_accounts/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff accounts within a studio."
+    },
+    "/studios/{studioId}/partner_studios/{partnerId}": {
+      "schema": { "$ref": "#/entities/PartnerStudio" },
+      "description": "Connected partner studios and shops."
+    },
+    "/studios/{studioId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerAccount" },
+      "description": "Customer accounts managed by the studio."
+    },
+    "/studios/{studioId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/StudioEvent" },
+      "description": "Studio event bookings and staff calendar event logs."
+    },
+    "/studios/{studioId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/SaleTransaction" },
+      "description": "Sales and payment transactions."
+    },
+    "/studios/{studioId}/salary_records/{salaryId}": {
+      "schema": { "$ref": "#/entities/SalaryRecord" },
+      "description": "Monthly staff salary records."
+    },
+    "/studios/{studioId}/equipment/{equipmentId}": {
+      "schema": { "$ref": "#/entities/EquipmentItem" },
+      "description": "Camera and accessory inventory."
+    },
+    "/studios/{studioId}/equipment_bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/EquipmentBooking" },
+      "description": "Camera and gear bookings from partner studios or staff."
+    }
+  }
+}
