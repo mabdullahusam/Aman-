@@ -26,8 +26,8 @@ Once uploaded to GitHub, the included workflow (`.github/workflows/build-apk.yml
 # Restore debug keystore (required so SHA-1 matches Firebase Google Sign-In config)
 base64 -d debug.keystore.base64 > debug.keystore
 
-# Build installable APK
-./gradlew :app:assembleDebug
+# Build installable APK (use ./gradlew if present, or gradle)
+./gradlew :app:assembleDebug || gradle :app:assembleDebug
 ```
 The APK will be generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
